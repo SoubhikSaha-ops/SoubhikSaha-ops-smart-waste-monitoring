@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Waste GeoJSON - Point, Line and Polygon</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Smart Waste GeoJSON: Point, LineString and Polygon</h2>
+
+    <div id="map"></div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+
+        // ------------------------------------
+        // 1. Create Map
+        // ------------------------------------
+        var map = L.map('map').setView([18.5204, 73.8567], 12);
+
+        // ------------------------------------
+        // 2. Add OpenStreetMap
+        // ------------------------------------
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // ------------------------------------
+        // 3. POINT GeoJSON (Waste Bin)
+        // ------------------------------------
+        var pointGeoJSON = {
+            "type": "Feature",
+            "properties": {
+                "name": "Swargate Bus Stand Bin",
+                "type": "Point",
+                "fill_level": 92
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [73.8636, 18.5018]
+            }
+        };
+
+        L.geoJSON(pointGeoJSON, {
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng);
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup(
+                    "<b>Waste Bin (Point)</b><br>" +
+                    "Name: " + feature.properties.name + "<br>" +
+                    "Fill Level: " + feature.properties.fill_level + "%"
+                );
+            }
+        }).addTo(map);
+
+        // ------------------------------------
+        // 4. LINESTRING GeoJSON (Garbage Truck Route)
+        // ------------------------------------
+        var lineGeoJSON = {
+            "type": "Feature",
+            "properties": {
+                "name": "Garbage Truck Route",
+                "type": "Line"
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [73.84, 18.51],
+                    [73.85, 18.52],
+                    [73.86, 18.53],
+                    [73.87, 18.54]
+                ]
+            }
+        };
+
+        L.geoJSON(lineGeoJSON, {
+            style: {
+                color: "blue",
+                weight: 5
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup(
+                    "<b>Collection Route (LineString)</b><br>" +
+                    "Name: " + feature.properties.name
+                );
+            }
+        }).addTo(map);
+
+        // ------------------------------------
+        // 5. POLYGON GeoJSON (Waste Collection Zone)
+        // ------------------------------------
+        var polygonGeoJSON = {
+            "type": "Feature",
+            "properties": {
+                "name": "Central Pune Collection Zone",
+                "type": "Polygon"
+            },
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [73.84, 18.50],
+                    [73.88, 18.50],
+                    [73.88, 18.54],
+                    [73.84, 18.54],
+                    [73.84, 18.50]
+                ]]
+            }
+        };
+
+        L.geoJSON(polygonGeoJSON, {
+            style: {
+                color: "green",
+                fillColor: "lightgreen",
+                fillOpacity: 0.4
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup(
+                    "<b>Collection Zone (Polygon)</b><br>" +
+                    "Name: " + feature.properties.name
+                );
+            }
+        }).addTo(map);
+
+    </script>
+
+</body>
+</html>

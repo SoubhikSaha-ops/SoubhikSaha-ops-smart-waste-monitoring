@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smart Waste Monitoring - Mobile GIS</title>
+
+<!-- OpenLayers CSS (Local with CDN fallback) -->
+<link rel="stylesheet" href="resources/ol.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css';">
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:Arial, sans-serif; color:#1e293b; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+header { background:#14532d; color:#fff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; z-index:1100; }
+header h1 { font-size:1.05rem; }
+header small { display:block; font-size:0.7rem; color:#bbf7d0; }
+
+.sync { display:inline-block; font-size:0.7rem; font-weight:bold; padding:2px 9px; border-radius:10px; margin-top:3px; background:#f59e0b; color:#0f172a; }
+.sync.ok { background:#22c55e; }
+.btn { padding:8px 12px; border:none; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer; background:#16a34a; color:#fff; }
+.btn.blue { background:#2563eb; }
+.btn.dark { background:#0f172a; }
+.btn.red { background:#dc2626; }
+.btn.light { background:#fff; color:#1e293b; border:1px solid #cbd5e1; }
+.btn.sm { padding:6px 9px; font-size:0.76rem; }
+
+.main { flex:1; display:flex; position:relative; overflow:hidden; }
+
+/* Sidebar */
+.sidebar { width:340px; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; z-index:900; }
+.sidebar-top { padding:12px; border-bottom:1px solid #e2e8f0; }
+.sidebar-top input { width:100%; padding:9px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:8px; }
+.tabs { display:flex; gap:6px; }
+.tab { flex:1; padding:7px 4px; font-size:0.76rem; border:1px solid #cbd5e1; background:#f1f5f9; border-radius:6px; cursor:pointer; }
+.tab.active { background:#16a34a; color:#fff; border-color:#16a34a; }
+.list { flex:1; overflow-y:auto; padding:10px; }
+
+.card { border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:10px; cursor:pointer; }
+.card:hover { border-color:#16a34a; }
+.card h4 { font-size:0.9rem; margin-bottom:4px; }
+.card p { font-size:0.76rem; color:#64748b; margin-bottom:6px; }
+.bar { height:10px; background:#e2e8f0; border-radius:5px; overflow:hidden; }
+.bar div { height:100%; }
+.row { display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.78rem; font-weight:bold; }
+.dist { color:#2563eb; }
+
+/* Map */
+#map { flex:1; height:100%; }
+.map-btns { position:absolute; top:12px; right:12px; z-index:800; display:flex; flex-direction:column; gap:8px; }
+.map-btns button { width:42px; height:42px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; font-size:18px; cursor:pointer; }
+.map-btns button.on { background:#2563eb; }
+.drawer-btn { display:none; position:absolute; bottom:18px; left:50%; transform:translateX(-50%); z-index:850; }
+
+/* Popup */
+.ol-popup { position:absolute; background:#fff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,0.3); bottom:22px; left:-130px; width:260px; display:none; }
+.ol-popup .hd { background:#14532d; color:#fff; padding:10px 12px; border-radius:10px 10px 0 0; font-weight:bold; font-size:0.9rem; padding-right:28px; }
+.ol-popup .x { position:absolute; top:8px; right:10px; color:#fff; cursor:pointer; font-weight:bold; }
+.ol-popup .bd { padding:10px 12px; font-size:0.8rem; }
+.ol-popup .bd .btn { display:block; width:100%; margin-top:6px; }
+.thumbs { display:flex; gap:6px; overflow-x:auto; margin-top:8px; }
+.thumbs img { width:56px; height:56px; object-fit:cover; border-radius:6px; cursor:pointer; }
+
+/* Modals */
+.modal { position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:2500; display:none; align-items:center; justify-content:center; padding:14px; }
+.modal.open { display:flex; }
+.box { background:#fff; width:100%; max-width:460px; max-height:92vh; overflow-y:auto; border-radius:12px; }
+.box h3 { background:#14532d; color:#fff; padding:12px 16px; font-size:1rem; border-radius:12px 12px 0 0; }
+.box .in { padding:16px; font-size:0.85rem; }
+.box .ft { padding:12px 16px; background:#f8fafc; text-align:right; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.box label { display:block; font-weight:bold; margin:8px 0 4px; }
+.box input, .box textarea { width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; }
+.two { display:flex; gap:8px; }
+.cam { position:relative; height:250px; background:#000; border-radius:8px; overflow:hidden; margin:10px 0; }
+.cam video, .cam img { width:100%; height:100%; object-fit:cover; }
+.cam img { display:none; }
+.shots { position:absolute; bottom:10px; left:0; right:0; text-align:center; }
+.toast { position:fixed; bottom:20px; right:20px; background:#0f172a; color:#fff; padding:10px 16px; border-radius:8px; z-index:3000; display:none; font-size:0.85rem; }
+
+@media (max-width:768px) {
+    .sidebar { position:absolute; bottom:0; left:0; right:0; width:100%; height:55vh; transform:translateY(105%); transition:transform 0.3s; z-index:1200; border-radius:16px 16px 0 0; }
+    .sidebar.open { transform:translateY(0); }
+    .drawer-btn { display:block; }
+    header small { display:none; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ================= HEADER ================= -->
+<header>
+    <div>
+        <h1>Smart Waste Monitoring - Mobile GIS</h1>
+        <small>Pune waste bin tracking with OpenLayers</small>
+        <span class="sync" id="sync">Connecting...</span>
+    </div>
+    <div>
+        <button class="btn blue" id="btnGps" onclick="toggleGPS()">My GPS</button>
+        <button class="btn" onclick="openAddBin()">+ Add Bin</button>
+        <button class="btn dark" onclick="openModal('exportModal')">Export</button>
+        <button class="btn dark" onclick="openQR()">Mobile QR</button>
+        <button class="btn dark" onclick="openModal('aboutModal')">About</button>
+    </div>
+</header>
+
+<!-- ================= MAIN ================= -->
+<div class="main">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <input type="text" id="searchInput" placeholder="Search bin or area..." oninput="refresh()">
+            <div class="tabs">
+                <button class="tab active" onclick="setFilter('all', this)">All (<span id="cAll">0</span>)</button>
+                <button class="tab" onclick="setFilter('full', this)">Full (<span id="cFull">0</span>)</button>
+                <button class="tab" onclick="setFilter('nearest', this)">Nearest</button>
+            </div>
+        </div>
+        <div class="list" id="binList"></div>
+    </aside>
+
+    <div id="map">
+        <div id="olPopup" class="ol-popup">
+            <span class="x" onclick="closePopup()">X</span>
+            <div id="popupContent"></div>
+        </div>
+    </div>
+
+    <div class="map-btns">
+        <button id="btnSat" onclick="toggleSatellite()" title="Map / Satellite">S</button>
+        <button onclick="centerPune()" title="Center Pune">O</button>
+    </div>
+
+    <button class="btn dark drawer-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">Bins List</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ================= ADD BIN MODAL ================= -->
+<div class="modal" id="addModal">
+    <div class="box">
+        <h3>Add New Waste Bin</h3>
+        <div class="in">
+            <label>Bin Name *</label>
+            <input type="text" id="newName" placeholder="e.g. Kothrud Market Bin">
+            <label>Area / City</label>
+            <input type="text" id="newCity" value="Pune">
+            <div class="two">
+                <div><label>Latitude *</label><input type="number" step="0.000001" id="newLat"></div>
+                <div><label>Longitude *</label><input type="number" step="0.000001" id="newLng"></div>
+            </div>
+            <label>Fill Level (0 - 100 %)</label>
+            <input type="number" id="newFill" value="0" min="0" max="100">
+            <button class="btn light sm" style="margin-top:10px" onclick="useGpsForNew()">Use My GPS Coordinates</button>
+            <p style="margin-top:8px;color:#64748b">Tip: you can also click on the map to fill the coordinates.</p>
+        </div>
+        <div class="ft">
+            <button class="btn light" onclick="closeModal('addModal')">Cancel</button>
+            <button class="btn" onclick="saveNewBin()">Save Bin</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= PHOTO MODAL ================= -->
+<div class="modal" id="photoModal">
+    <div class="box">
+        <h3>Add Live Photo</h3>
+        <div class="in">
+            <b id="photoBinName"></b>
+            <div class="cam">
+                <video id="video" autoplay playsinline></video>
+                <img id="preview" alt="preview">
+                <div class="shots" id="shotBtns">
+                    <button class="btn red" onclick="snapPhoto()">Take Photo</button>
+                    <button class="btn light" onclick="document.getElementById('fileInput').click()">Gallery</button>
+                </div>
+                <div class="shots" id="retakeBtn" style="display:none">
+                    <button class="btn light" onclick="retake()">Retake</button>
+                </div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none" onchange="fileChosen(event)">
+            <label>Caption (e.g. Overflowing, Damaged bin)</label>
+            <input type="text" id="caption" placeholder="Caption...">
+            <p style="margin-top:8px;color:#64748b">Photo is stamped with GPS coordinates and date/time.</p>
+        </div>
+        <div class="ft">
+            <button class="btn light" onclick="closePhoto()">Cancel</button>
+            <button class="btn" onclick="savePhoto()">Save Photo</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= EXPORT MODAL ================= -->
+<div class="modal" id="exportModal">
+    <div class="box">
+        <h3>Data Export / Import</h3>
+        <div class="in">
+            <button class="btn blue" style="width:100%;margin-bottom:8px" onclick="exportCSV()">Download CSV</button>
+            <button class="btn" style="width:100%;margin-bottom:12px" onclick="exportGeoJSON()">Download GeoJSON (QGIS / ArcGIS)</button>
+            <label>Import CSV file (name,city,latitude,longitude,fill_level)</label>
+            <input type="file" accept=".csv" onchange="importCSV(event)">
+            <button class="btn red sm" style="margin-top:12px" onclick="resetData()">Reset to Default Bins</button>
+        </div>
+        <div class="ft"><button class="btn light" onclick="closeModal('exportModal')">Close</button></div>
+    </div>
+</div>
+
+<!-- ================= QR MODAL ================= -->
+<div class="modal" id="qrModal">
+    <div class="box" style="text-align:center">
+        <h3>Open on Mobile</h3>
+        <div class="in">
+            <p>Scan this QR code with your phone camera:</p>
+            <img id="qrImg" alt="QR" style="width:200px;height:200px;margin:12px 0">
+            <label>Link for phone (must start with http://192... not file:///)</label>
+            <input type="text" id="qrLink">
+            <button class="btn sm" style="margin-top:8px" onclick="makeQR()">Update QR</button>
+            <p style="margin-top:10px;text-align:left;color:#475569">1. Phone and PC on the same Wi-Fi.<br>2. Keep start_server.bat running.<br>3. Scan the QR code.</p>
+        </div>
+        <div class="ft"><button class="btn light" onclick="closeModal('qrModal')">Close</button></div>
+    </div>
+</div>
+
+<!-- ================= ABOUT MODAL ================= -->
+<div class="modal" id="aboutModal">
+    <div class="box">
+        <h3>About Smart Waste Monitoring</h3>
+        <div class="in">
+            <p>This Mobile GIS app monitors waste bins across Pune. Each bin is shown on the map with its fill level so the municipal team can decide which bins to empty first.</p>
+            <p style="margin-top:10px"><b style="color:#16a34a">Green</b> = Empty (below 50%)<br>
+            <b style="color:#f59e0b">Orange</b> = Half Full (50% - 79%)<br>
+            <b style="color:#ef4444">Red</b> = Full (80% and above)</p>
+            <p style="margin-top:10px">Field staff can use their phone GPS and camera to update a bin and attach geotagged photos of overflowing waste.</p>
+        </div>
+        <div class="ft"><button class="btn light" onclick="closeModal('aboutModal')">Close</button></div>
+    </div>
+</div>
+
+<!-- OpenLayers JS (Local with CDN fallback) -->
+<script src="resources/ol.js"></script>
+<script>
+    if (typeof ol === 'undefined') {
+        document.write('<script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"><\/script>');
+    }
+</script>
+
+<script>
+/* ==========================================================
+   1. DATA AND VARIABLES
+========================================================== */
+var DEFAULT_CSV = "name,city,latitude,longitude,fill_level\n" +
+"Shivajinagar Bin,Pune,18.5308,73.8475,85\n" +
+"FC Road Bin,Pune,18.5236,73.8406,40\n" +
+"Deccan Gymkhana Bin,Pune,18.5167,73.8409,60\n" +
+"Swargate Bus Stand Bin,Pune,18.5018,73.8636,92\n" +
+"Pune Station Bin,Pune,18.5289,73.8744,75\n" +
+"Kothrud Depot Bin,Pune,18.5074,73.8077,20\n" +
+"Hadapsar Market Bin,Pune,18.5089,73.9260,88\n" +
+"Katraj Chowk Bin,Pune,18.4575,73.8650,35\n" +
+"Viman Nagar Bin,Pune,18.5679,73.9143,55\n" +
+"Hinjewadi Phase 1 Bin,Pune,18.5912,73.7389,10";
+
+var bins = [];
+var photos = {};
+var map, binSource, gpsSource, popup, roadmap, satellite;
+var isSat = false, userLoc = null, watchId = null;
+var filter = 'all', targetIdx = null, stream = null, shot = null;
+
+// ---- Server sync (server.py saves everything into bins.csv) ----
+var API = (window.location.protocol == 'file:') ? 'http://localhost:8000/' : '';
+var serverMode = false;      // true when server.py is running
+var popupName = null;        // name of the bin whose popup is open
+var lastSnapshot = '';       // used to detect changes made by other users
+
+/* ==========================================================
+   2. STARTUP
+========================================================== */
+window.onload = function () {
+    initMap();
+    loadFromServer(true);
+
+    // every 8 seconds check if another user changed something (not while a window is open)
+    setInterval(function () {
+        if (serverMode && document.querySelectorAll('.modal.open').length == 0) loadFromServer(false);
+    }, 8000);
+};
+
+// Get all bins and photos from the server
+function loadFromServer(first) {
+    fetch(API + 'api/data')
+        .then(function (r) { if (!r.ok) throw new Error('no server'); return r.json(); })
+        .then(function (d) {
+            serverMode = true;
+            applyData(d);
+        })
+        .catch(function () {
+            if (first) { loadLocal(); }                 // server.py not running -> old local mode
+            else { setStatus(false); }
+        });
+}
+
+// Show data received from the server
+function applyData(d) {
+    var snap = JSON.stringify(d);
+    serverMode = true;
+    setStatus(true);
+    if (snap == lastSnapshot) return;                   // nothing changed
+    lastSnapshot = snap;
+    bins = d.bins;
+    photos = d.photos || {};
+    refresh();
+
+    // keep the popup open on the same bin
+    if (popupName) {
+        var idx = indexOfName(popupName);
+        if (idx >= 0) showPopup(idx); else closePopup();
+    }
+}
+
+// Send one change to the server; the server saves it in bins.csv and returns all data
+function send(path, data, done) {
+    fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+            if (!res.ok) { alert(res.body.error || 'Server error'); return; }
+            applyData(res.body);
+            if (done) done();
+        })
+        .catch(function () {
+            setStatus(false);
+            alert('Cannot reach the server. Your change was NOT saved.\nCheck that start_server.bat is running and you are on the same Wi-Fi.');
+        });
+}
+
+function setStatus(ok) {
+    var s = document.getElementById('sync');
+    if (ok) { s.className = 'sync ok'; s.innerText = 'Synced with server'; }
+    else { s.className = 'sync'; s.innerText = serverMode ? 'Server not reachable' : 'Local mode - saved on this device only'; }
+}
+
+function indexOfName(name) {
+    for (var i = 0; i < bins.length; i++) { if (bins[i].name == name) return i; }
+    return -1;
+}
+
+// Old behaviour when server.py is not running (data stays in this browser only)
+function loadLocal() {
+    setStatus(false);
+    var saved = loadStorage();
+    if (saved && saved.length > 0) {
+        bins = saved;
+        refresh();
+    } else {
+        fetch('bins.csv')
+            .then(function (r) { return r.text(); })
+            .then(function (t) { bins = parseCSV(t); saveStorage(); refresh(); })
+            .catch(function () { bins = parseCSV(DEFAULT_CSV); saveStorage(); refresh(); });
+    }
+}
+
+function photoSrc(u) {
+    return (u.indexOf('data:') == 0 || u.indexOf('http') == 0) ? u : API + u;
+}
+
+function initMap() {
+    roadmap = new ol.layer.Tile({
+        source: new ol.source.XYZ({ url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', attributions: '&copy; Google Maps' })
+    });
+    satellite = new ol.layer.Tile({
+        visible: false,
+        source: new ol.source.XYZ({ url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', attributions: '&copy; Google Maps' })
+    });
+
+    binSource = new ol.source.Vector();
+    gpsSource = new ol.source.Vector();
+
+    popup = new ol.Overlay({
+        element: document.getElementById('olPopup'),
+        autoPan: { animation: { duration: 250 } }
+    });
+
+    map = new ol.Map({
+        target: 'map',
+        layers: [
+            roadmap,
+            satellite,
+            new ol.layer.Vector({ source: binSource, style: binStyle }),
+            new ol.layer.Vector({ source: gpsSource })
+        ],
+        overlays: [popup],
+        view: new ol.View({ center: ol.proj.fromLonLat([73.8567, 18.5204]), zoom: 12 })
+    });
+
+    map.on('singleclick', function (evt) {
+        var clicked = null;
+        map.forEachFeatureAtPixel(evt.pixel, function (f) {
+            if (f.get('idx') !== undefined) { clicked = f; return true; }
+        });
+
+        if (clicked) {
+            showPopup(clicked.get('idx'));
+        } else {
+            closePopup();
+        }
+
+        // If Add Bin window is open, fill coordinates from map click
+        if (document.getElementById('addModal').classList.contains('open')) {
+            var ll = ol.proj.toLonLat(evt.coordinate);
+            document.getElementById('newLat').value = ll[1].toFixed(6);
+            document.getElementById('newLng').value = ll[0].toFixed(6);
+            toast('Coordinates taken from map click');
+        }
+    });
+}
+
+/* ==========================================================
+   3. STORAGE AND CSV
+========================================================== */
+function saveStorage() {
+    if (serverMode) return;     // server is the master copy
+    try {
+        localStorage.setItem('SmartWaste_Bins', JSON.stringify(bins));
+        localStorage.setItem('SmartWaste_Photos', JSON.stringify(photos));
+    } catch (e) { console.log('Storage error', e); }
+}
+
+function loadStorage() {
+    try {
+        var p = localStorage.getItem('SmartWaste_Photos');
+        var b = localStorage.getItem('SmartWaste_Bins');
+        if (p) photos = JSON.parse(p);
+        if (b) return JSON.parse(b);
+    } catch (e) { console.log('Storage error', e); }
+    return null;
+}
+
+function parseCSV(text) {
+    var out = [];
+    var lines = text.trim().split(/\r?\n/);
+    for (var i = 1; i < lines.length; i++) {
+        var p = lines[i].split(',');
+        if (p.length >= 4) {
+            out.push({
+                name: p[0].trim(),
+                city: p[1].trim(),
+                latitude: parseFloat(p[2]),
+                longitude: parseFloat(p[3]),
+                fill: p.length > 4 ? parseInt(p[4]) : 0
+            });
+        }
+    }
+    return out;
+}
+
+/* ==========================================================
+   4. STATUS COLOUR HELPERS
+========================================================== */
+function getColor(f) {
+    if (f >= 80) return '#ef4444';
+    if (f >= 50) return '#f59e0b';
+    return '#10b981';
+}
+
+function getStatus(f) {
+    if (f >= 80) return 'Full - Collect Now';
+    if (f >= 50) return 'Half Full';
+    return 'Empty';
+}
+
+/* ==========================================================
+   5. MAP MARKERS
+========================================================== */
+function binStyle(feature) {
+    var fill = feature.get('fill');
+    return new ol.style.Style({
+        image: new ol.style.Circle({
+            radius: 16,
+            fill: new ol.style.Fill({ color: getColor(fill) }),
+            stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+        }),
+        text: new ol.style.Text({
+            text: fill + '%',
+            font: 'bold 11px Arial',
+            fill: new ol.style.Fill({ color: '#ffffff' })
+        })
+    });
+}
+
+function renderMarkers() {
+    binSource.clear();
+    var q = document.getElementById('searchInput').value.toLowerCase().trim();
+
+    for (var i = 0; i < bins.length; i++) {
+        var b = bins[i];
+        if (q && b.name.toLowerCase().indexOf(q) == -1 && b.city.toLowerCase().indexOf(q) == -1) continue;
+        if (filter == 'full' && b.fill < 80) continue;
+
+        var f = new ol.Feature({
+            geometry: new ol.geom.Point(ol.proj.fromLonLat([b.longitude, b.latitude])),
+            idx: i,
+            fill: b.fill
+        });
+        binSource.addFeature(f);
+    }
+}
+
+/* ==========================================================
+   6. POPUP
+========================================================== */
+function showPopup(i) {
+    var b = bins[i];
+    popupName = b.name;
+    var pics = photos[b.name] || [];
+
+    var dist = '';
+    if (userLoc) {
+        dist = '<div class="dist">' + getDistance(userLoc.latitude, userLoc.longitude, b.latitude, b.longitude).toFixed(2) + ' km away</div>';
+    }
+
+    var thumbs = '';
+    if (pics.length > 0) {
+        thumbs = '<div class="thumbs">';
+        for (var k = 0; k < pics.length; k++) {
+            thumbs += '<img src="' + photoSrc(pics[k].img) + '" title="' + pics[k].caption + '" onclick="viewImage(' + i + ',' + k + ')">';
+        }
+        thumbs += '</div>';
+    }
+
+    var html =
+        '<div class="hd">' + b.name + '</div>' +
+        '<div class="bd">' +
+            'Area: ' + b.city + '<br>' +
+            'Lat: ' + b.latitude.toFixed(4) + ' | Lng: ' + b.longitude.toFixed(4) + '<br>' +
+            '<div class="bar" style="margin:8px 0 4px"><div style="width:' + b.fill + '%;background:' + getColor(b.fill) + '"></div></div>' +
+            '<b style="color:' + getColor(b.fill) + '">' + b.fill + '% - ' + getStatus(b.fill) + '</b>' +
+            dist + thumbs +
+            '<button class="btn sm" onclick="updateFill(' + i + ')">Update Fill Level</button>' +
+            '<button class="btn dark sm" onclick="openPhoto(' + i + ')">Add Live Photo (' + pics.length + ')</button>' +
+            '<button class="btn light sm" onclick="directions(' + b.latitude + ',' + b.longitude + ')">Directions (Google Maps)</button>' +
+            '<button class="btn red sm" onclick="deleteBin(' + i + ')">Delete Bin</button>' +
+        '</div>';
+
+    document.getElementById('popupContent').innerHTML = html;
+    document.getElementById('olPopup').style.display = 'block';
+    popup.setPosition(ol.proj.fromLonLat([b.longitude, b.latitude]));
+}
+
+function closePopup() {
+    popupName = null;
+    document.getElementById('olPopup').style.display = 'none';
+    popup.setPosition(undefined);
+}
+
+function goTo(i) {
+    var b = bins[i];
+    map.getView().animate({ center: ol.proj.fromLonLat([b.longitude, b.latitude]), zoom: 16, duration: 800 });
+    setTimeout(function () { showPopup(i); }, 600);
+    document.getElementById('sidebar').classList.remove('open');
+}
+
+/* ==========================================================
+   7. SIDEBAR LIST AND FILTERS
+========================================================== */
+function renderList() {
+    var q = document.getElementById('searchInput').value.toLowerCase().trim();
+    var items = [];
+
+    for (var i = 0; i < bins.length; i++) {
+        var b = bins[i];
+        if (q && b.name.toLowerCase().indexOf(q) == -1 && b.city.toLowerCase().indexOf(q) == -1) continue;
+        if (filter == 'full' && b.fill < 80) continue;
+        items.push(i);
+    }
+
+    if (filter == 'nearest' && userLoc) {
+        items.sort(function (a, c) {
+            var da = getDistance(userLoc.latitude, userLoc.longitude, bins[a].latitude, bins[a].longitude);
+            var dc = getDistance(userLoc.latitude, userLoc.longitude, bins[c].latitude, bins[c].longitude);
+            return da - dc;
+        });
+    }
+
+    var html = '';
+    for (var n = 0; n < items.length; n++) {
+        var idx = items[n];
+        var bin = bins[idx];
+        var d = '';
+        if (userLoc) {
+            d = '<span class="dist">' + getDistance(userLoc.latitude, userLoc.longitude, bin.latitude, bin.longitude).toFixed(2) + ' km</span>';
+        }
+        html +=
+            '<div class="card" onclick="goTo(' + idx + ')">' +
+                '<h4>' + bin.name + '</h4>' +
+                '<p>' + bin.city + ' (' + bin.latitude.toFixed(3) + ', ' + bin.longitude.toFixed(3) + ')</p>' +
+                '<div class="bar"><div style="width:' + bin.fill + '%;background:' + getColor(bin.fill) + '"></div></div>' +
+                '<div class="row"><span style="color:' + getColor(bin.fill) + '">' + bin.fill + '% - ' + getStatus(bin.fill) + '</span>' + d + '</div>' +
+            '</div>';
+    }
+
+    if (html == '') html = '<p style="text-align:center;color:#94a3b8;padding:30px">No bins found.</p>';
+    document.getElementById('binList').innerHTML = html;
+}
+
+function refresh() {
+    renderList();
+    renderMarkers();
+
+    var full = 0;
+    for (var i = 0; i < bins.length; i++) { if (bins[i].fill >= 80) full++; }
+    document.getElementById('cAll').innerText = bins.length;
+    document.getElementById('cFull').innerText = full;
+}
+
+function setFilter(type, el) {
+    filter = type;
+    var tabs = document.getElementsByClassName('tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+    el.classList.add('active');
+
+    if (type == 'nearest' && !userLoc) {
+        toast('Turn on GPS to see nearest bins');
+        toggleGPS();
+    }
+    refresh();
+}
+
+/* ==========================================================
+   8. BIN ACTIONS (update, add, delete)
+========================================================== */
+function updateFill(i) {
+    var v = prompt('Enter new fill level (0 - 100):', bins[i].fill);
+    if (v === null) return;
+    v = parseInt(v);
+    if (isNaN(v) || v < 0 || v > 100) { alert('Please enter a number between 0 and 100'); return; }
+
+    if (serverMode) {
+        send('api/update', { name: bins[i].name, fill: v }, function () { toast('Fill level updated to ' + v + '% (saved on server)'); });
+        return;
+    }
+    bins[i].fill = v;
+    saveStorage();
+    refresh();
+    showPopup(i);
+    toast('Fill level updated to ' + v + '%');
+}
+
+function deleteBin(i) {
+    if (!confirm('Delete ' + bins[i].name + '?')) return;
+
+    if (serverMode) {
+        send('api/delete', { name: bins[i].name }, function () { closePopup(); toast('Bin deleted (saved on server)'); });
+        return;
+    }
+    delete photos[bins[i].name];
+    bins.splice(i, 1);
+    saveStorage();
+    closePopup();
+    refresh();
+    toast('Bin deleted');
+}
+
+function openAddBin() {
+    document.getElementById('newName').value = '';
+    document.getElementById('newCity').value = 'Pune';
+    document.getElementById('newFill').value = 0;
+    if (userLoc) {
+        document.getElementById('newLat').value = userLoc.latitude.toFixed(6);
+        document.getElementById('newLng').value = userLoc.longitude.toFixed(6);
+    } else {
+        document.getElementById('newLat').value = '18.520400';
+        document.getElementById('newLng').value = '73.856700';
+    }
+    openModal('addModal');
+}
+
+function useGpsForNew() {
+    if (!userLoc) { alert('Please turn on GPS first.'); toggleGPS(); return; }
+    document.getElementById('newLat').value = userLoc.latitude.toFixed(6);
+    document.getElementById('newLng').value = userLoc.longitude.toFixed(6);
+}
+
+function saveNewBin() {
+    var name = document.getElementById('newName').value.trim();
+    var lat = parseFloat(document.getElementById('newLat').value);
+    var lng = parseFloat(document.getElementById('newLng').value);
+    var fill = parseInt(document.getElementById('newFill').value) || 0;
+
+    if (!name) { alert('Please enter bin name'); return; }
+    if (isNaN(lat) || isNaN(lng)) { alert('Please enter valid latitude and longitude'); return; }
+
+    var newBin = {
+        name: name,
+        city: document.getElementById('newCity').value.trim() || 'Pune',
+        latitude: lat,
+        longitude: lng,
+        fill: Math.max(0, Math.min(100, fill))
+    };
+
+    if (serverMode) {
+        send('api/add', newBin, function () {
+            closeModal('addModal');
+            toast('Bin added and saved on server: ' + name);
+            goTo(indexOfName(name));
+        });
+        return;
+    }
+
+    bins.unshift(newBin);
+    saveStorage();
+    refresh();
+    closeModal('addModal');
+    toast('Bin added: ' + name);
+    goTo(0);
+}
+
+/* ==========================================================
+   9. GPS TRACKING
+========================================================== */
+function toggleGPS() {
+    var btn = document.getElementById('btnGps');
+
+    if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        userLoc = null;
+        gpsSource.clear();
+        btn.className = 'btn blue';
+        toast('GPS turned off');
+        refresh();
+        return;
+    }
+
+    if (!navigator.geolocation) { alert('Geolocation not supported'); return; }
+    toast('Getting GPS location... please allow access');
+
+    var first = true;
+    watchId = navigator.geolocation.watchPosition(function (pos) {
+        userLoc = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy };
+        var c = ol.proj.fromLonLat([userLoc.longitude, userLoc.latitude]);
+
+        gpsSource.clear();
+
+        var circle = new ol.Feature(new ol.geom.Circle(c, userLoc.accuracy));
+        circle.setStyle(new ol.style.Style({
+            fill: new ol.style.Fill({ color: 'rgba(37,99,235,0.15)' }),
+            stroke: new ol.style.Stroke({ color: '#2563eb', width: 1 })
+        }));
+        gpsSource.addFeature(circle);
+
+        var dot = new ol.Feature(new ol.geom.Point(c));
+        dot.setStyle(new ol.style.Style({
+            image: new ol.style.Circle({
+                radius: 8,
+                fill: new ol.style.Fill({ color: '#2563eb' }),
+                stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+            })
+        }));
+        gpsSource.addFeature(dot);
+
+        if (first) { map.getView().animate({ center: c, zoom: 15, duration: 800 }); first = false; }
+        btn.className = 'btn';
+        refresh();
+    }, function (err) {
+        alert(err.code == 1 ? 'Location access denied in browser settings.' : 'Could not get GPS location.');
+        watchId = null;
+        btn.className = 'btn blue';
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+}
+
+function getDistance(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/* ==========================================================
+   10. LIVE CAMERA PHOTO
+========================================================== */
+function openPhoto(i) {
+    targetIdx = i;
+    document.getElementById('photoBinName').innerText = 'Bin: ' + bins[i].name;
+    document.getElementById('caption').value = '';
+    openModal('photoModal');
+    retake();
+}
+
+function closePhoto() {
+    stopCamera();
+    closeModal('photoModal');
+}
+
+function startCamera() {
+    var video = document.getElementById('video');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        video.style.display = 'none';
+        toast('Live camera not available - use Gallery button');
+        return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        .then(function (s) { stream = s; video.srcObject = s; video.style.display = 'block'; })
+        .catch(function () { video.style.display = 'none'; toast('Camera blocked - use Gallery button'); });
+}
+
+function stopCamera() {
+    if (stream) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+    }
+}
+
+// Draw image on canvas (max 800px) and stamp GPS + date/time
+function makeStamped(source, w, h) {
+    var max = 800;
+    if (w > max) { h = Math.round(h * max / w); w = max; }
+
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(source, 0, 0, w, h);
+
+    var gps = userLoc ? userLoc.latitude.toFixed(5) + ', ' + userLoc.longitude.toFixed(5) : 'GPS off';
+    var now = new Date();
+    ctx.fillStyle = 'rgba(15,23,42,0.75)';
+    ctx.fillRect(0, h - 34, w, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px Arial';
+    ctx.fillText(bins[targetIdx].name + ' | ' + gps + ' | ' + now.toLocaleString(), 8, h - 12);
+
+    return canvas.toDataURL('image/jpeg', 0.75);
+}
+
+function snapPhoto() {
+    var video = document.getElementById('video');
+    if (!video.videoWidth) { document.getElementById('fileInput').click(); return; }
+    showPreview(makeStamped(video, video.videoWidth, video.videoHeight));
+}
+
+function fileChosen(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () { showPreview(makeStamped(img, img.width, img.height)); };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function showPreview(dataUrl) {
+    shot = dataUrl;
+    stopCamera();
+    document.getElementById('video').style.display = 'none';
+    var p = document.getElementById('preview');
+    p.src = dataUrl;
+    p.style.display = 'block';
+    document.getElementById('shotBtns').style.display = 'none';
+    document.getElementById('retakeBtn').style.display = 'block';
+}
+
+function retake() {
+    shot = null;
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('video').style.display = 'block';
+    document.getElementById('shotBtns').style.display = 'block';
+    document.getElementById('retakeBtn').style.display = 'none';
+    startCamera();
+}
+
+function savePhoto() {
+    if (!shot) { alert('Please take or choose a photo first'); return; }
+    var b = bins[targetIdx];
+    var info = {
+        name: b.name,
+        img: shot,
+        caption: document.getElementById('caption').value.trim() || 'Waste bin photo',
+        time: new Date().toLocaleString(),
+        lat: userLoc ? userLoc.latitude : null,
+        lng: userLoc ? userLoc.longitude : null
+    };
+
+    if (serverMode) {
+        send('api/photo', info, function () { closePhoto(); toast('Photo saved on server for ' + b.name); });
+        return;
+    }
+
+    if (!photos[b.name]) photos[b.name] = [];
+    photos[b.name].push({ img: info.img, caption: info.caption, time: info.time, lat: info.lat, lng: info.lng });
+    saveStorage();
+    closePhoto();
+    refresh();
+    showPopup(targetIdx);
+    toast('Photo saved for ' + b.name);
+}
+
+function viewImage(i, k) {
+    var src = new URL(photoSrc(photos[bins[i].name][k].img), window.location.href).href;
+    var w = window.open('');
+    w.document.write('<img src="' + src + '" style="max-width:100%;display:block;margin:auto">');
+}
+
+/* ==========================================================
+   11. EXPORT AND IMPORT
+========================================================== */
+function exportCSV() {
+    var csv = 'name,city,latitude,longitude,fill_level,photos\n';
+    for (var i = 0; i < bins.length; i++) {
+        var b = bins[i];
+        csv += b.name + ',' + b.city + ',' + b.latitude + ',' + b.longitude + ',' + b.fill + ',' + (photos[b.name] || []).length + '\n';
+    }
+    download(csv, 'waste_bins_updated.csv', 'text/csv');
+}
+
+function exportGeoJSON() {
+    var features = [];
+    for (var i = 0; i < bins.length; i++) {
+        var b = bins[i];
+        features.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [b.longitude, b.latitude] },
+            properties: { name: b.name, city: b.city, fill_level: b.fill, status: getStatus(b.fill), photos: (photos[b.name] || []).length }
+        });
+    }
+    download(JSON.stringify({ type: 'FeatureCollection', features: features }, null, 2), 'waste_bins.geojson', 'application/geo+json');
+}
+
+function download(content, filename, type) {
+    var blob = new Blob([content], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('File downloaded: ' + filename);
+}
+
+function importCSV(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+        var list = parseCSV(ev.target.result);
+        if (list.length == 0) { alert('No valid rows found in CSV'); return; }
+
+        if (serverMode) {
+            send('api/replace', { bins: list, clearPhotos: false }, function () { closeModal('exportModal'); toast('CSV imported and saved on server'); });
+            return;
+        }
+        bins = list;
+        saveStorage();
+        refresh();
+        closeModal('exportModal');
+        toast('CSV imported');
+    };
+    reader.readAsText(file);
+}
+
+function resetData() {
+    if (!confirm('Reset to the default 10 bins? Photos will be removed.')) return;
+
+    if (serverMode) {
+        send('api/replace', { bins: parseCSV(DEFAULT_CSV), clearPhotos: true }, function () { closePopup(); closeModal('exportModal'); toast('Data reset on server'); });
+        return;
+    }
+    bins = parseCSV(DEFAULT_CSV);
+    photos = {};
+    saveStorage();
+    closePopup();
+    refresh();
+    closeModal('exportModal');
+    toast('Data reset');
+}
+
+/* ==========================================================
+   12. UTILITIES (modals, basemap, QR, toast)
+========================================================== */
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function toggleSatellite() {
+    isSat = !isSat;
+    roadmap.setVisible(!isSat);
+    satellite.setVisible(isSat);
+    toast(isSat ? 'Google Satellite view' : 'Google Roadmap view');
+}
+
+function centerPune() {
+    map.getView().animate({ center: ol.proj.fromLonLat([73.8567, 18.5204]), zoom: 12, duration: 800 });
+}
+
+function directions(lat, lng) {
+    window.open('https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng, '_blank');
+}
+
+function openQR() {
+    var FALLBACK_IP = '192.168.1.6';     // used only if the server cannot tell the IP
+    var host = window.location.hostname;
+    var onPcOnly = (window.location.protocol == 'file:' || host == 'localhost' || host == '127.0.0.1');
+
+    if (!onPcOnly) {
+        // already opened with the PC IP (or a tunnel link) -> use it as it is
+        setQR(window.location.href);
+    } else {
+        // ask server.py for the PC Wi-Fi IP
+        fetch(API + 'api/ip')
+            .then(function (r) { return r.json(); })
+            .then(function (d) { setQR('http://' + d.ip + ':' + d.port + '/index.html'); })
+            .catch(function () { setQR('http://' + FALLBACK_IP + ':8000/index.html'); });
+    }
+    openModal('qrModal');
+}
+
+function setQR(link) {
+    document.getElementById('qrLink').value = link;
+    makeQR();
+}
+
+function makeQR() {
+    var link = document.getElementById('qrLink').value;
+    document.getElementById('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(link);
+}
+
+function toast(msg) {
+    var t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.display = 'block';
+    setTimeout(function () { t.style.display = 'none'; }, 3000);
+}
+</script>
+
+</body>
+</html>

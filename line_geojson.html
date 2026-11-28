@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Waste GeoJSON Point Line Polygon</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        body {
+            font-family: Arial;
+            margin: 20px;
+        }
+
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Smart Waste GeoJSON - Point, LineString and Polygon</h2>
+
+    <div id="map"></div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+
+        // ==========================================
+        // STEP 1: Create Map
+        // ==========================================
+        var map = L.map("map").setView([18.5204, 73.8567], 13);
+
+        // ==========================================
+        // STEP 2: Add OpenStreetMap
+        // ==========================================
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+
+        // ==========================================
+        // STEP 3: Create GeoJSON FeatureCollection
+        // ==========================================
+        var geojsonData = {
+
+            "type": "FeatureCollection",
+
+            "features": [
+
+                // ---------- POINT (Waste Bin) ----------
+                {
+                    "type": "Feature",
+                    "properties": {
+                        "name": "Swargate Bus Stand Bin",
+                        "category": "Waste Bin"
+                    },
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": [73.8636, 18.5018]
+                    }
+                },
+
+                // ---------- LINESTRING (Truck Route) ----------
+                {
+                    "type": "Feature",
+                    "properties": {
+                        "name": "Garbage Truck Route",
+                        "category": "Route"
+                    },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [
+                            [73.84, 18.51],
+                            [73.85, 18.52],
+                            [73.86, 18.53],
+                            [73.87, 18.54]
+                        ]
+                    }
+                },
+
+                // ---------- POLYGON (Collection Zone) ----------
+                {
+                    "type": "Feature",
+                    "properties": {
+                        "name": "Central Pune Collection Zone",
+                        "category": "Zone"
+                    },
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                            [73.84, 18.50],
+                            [73.88, 18.50],
+                            [73.88, 18.54],
+                            [73.84, 18.54],
+                            [73.84, 18.50]
+                        ]]
+                    }
+                }
+
+            ]
+        };
+
+        // ==========================================
+        // STEP 4: Display GeoJSON on Map
+        // ==========================================
+        L.geoJSON(geojsonData, {
+
+            style: function (feature) {
+                if (feature.geometry.type == "LineString") {
+                    return { color: "blue", weight: 5 };
+                }
+                if (feature.geometry.type == "Polygon") {
+                    return { color: "green", fillColor: "lightgreen", fillOpacity: 0.4 };
+                }
+            },
+
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup(
+                    "<b>" + feature.geometry.type + "</b><br>" +
+                    "Name: " + feature.properties.name + "<br>" +
+                    "Category: " + feature.properties.category
+                );
+            }
+
+        }).addTo(map);
+
+    </script>
+
+</body>
+
+</html>
