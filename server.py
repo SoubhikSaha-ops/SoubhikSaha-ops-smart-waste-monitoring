@@ -112,17 +112,28 @@ def read_bins():
 
 def write_bins(bins):
     tmp = CSV_FILE + ".tmp"
+
     with open(tmp, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(FIELDS)
+
         for b in bins:
             writer.writerow([
-                b["name"], b["city"], b["latitude"], b["longitude"], b["fill"]
+                b["name"],
+                b["city"],
+                b["latitude"],
+                b["longitude"],
+                b["fill"]
             ])
+
     try:
         os.replace(tmp, CSV_FILE)
-    except OSError as exc:
+
+    except OSError:
         try:
             if os.path.exists(tmp):
                 os.remove(tmp)
         except OSError:
+            pass
+
+        raise
