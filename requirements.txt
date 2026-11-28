@@ -1,1 +1,2 @@
-# Uses Python standard library onlyS
+# No extra packages are needed.
+# server.py uses only Python's built-in standard library.
